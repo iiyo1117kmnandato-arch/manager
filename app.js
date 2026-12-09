@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_URL } from "./config.js";
 
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (selector) => document.querySelector(selector);
@@ -43,9 +43,9 @@ $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = $("#email-input").value.trim();
   const { error } = await db.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: location.href.split("#")[0] }
-  });
+  email,
+  options: { emailRedirectTo: APP_URL }
+});
   $("#login-message").textContent = error ? error.message : "ログインリンクをメールで確認してください。";
 });
 
