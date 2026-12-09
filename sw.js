@@ -1,9 +1,10 @@
-const CACHE_NAME = "study-manager-v1";
+const CACHE_NAME = "vocab-manager-v1";
 const SHELL = [
   "./",
   "./index.html",
-  "./style.css",
+  "./styles.css",
   "./app.js",
+  "./config.js",
   "./manifest.webmanifest",
   "./icon.svg"
 ];
@@ -24,13 +25,14 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || event.request.method !== "GET") return;
-
+  if (url.origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request).then(cached =>
       cached || fetch(event.request).then(response => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        if (response.ok && event.request.method === "GET") {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        }
         return response;
       })
     )
