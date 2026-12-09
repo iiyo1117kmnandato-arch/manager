@@ -3,67 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#176b5b">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
   <title>単語帳 学習管理</title>
 </head>
 <body>
   <header class="topbar">
     <div>
-      <h1>学習管理</h1>
-      <p id="userLabel" class="muted">ログインしてください</p>
+      <h1>単語帳 学習管理</h1>
+      <p id="user-label" class="muted"></p>
     </div>
-    <button id="signOutBtn" class="secondary hidden">ログアウト</button>
+    <button id="logout-button" class="secondary hidden">ログアウト</button>
   </header>
 
   <main>
-    <section id="authPanel" class="panel">
-      <h2>メールでログイン</h2>
-      <p class="muted">ログイン用リンクをメールで送信します。</p>
-      <form id="authForm" class="row">
-        <input id="emailInput" type="email" placeholder="メールアドレス"
-               autocomplete="email" required>
-        <button>リンクを送信</button>
+    <section id="login-panel" class="panel">
+      <h2>ログイン</h2>
+      <p>メールアドレスに届くリンクからログインします。</p>
+      <form id="login-form" class="row">
+        <input id="email-input" type="email" placeholder="メールアドレス" required autocomplete="email">
+        <button type="submit">ログインリンクを送る</button>
       </form>
-      <p id="authMessage" class="message"></p>
+      <p id="login-message" class="notice" aria-live="polite"></p>
     </section>
 
-    <section id="appPanel" class="hidden">
+    <section id="app-panel" class="hidden">
       <nav class="tabs" aria-label="画面">
-        <button data-view="today" class="tab active">今日</button>
+        <button data-view="home" class="tab active">ホーム</button>
         <button data-view="books" class="tab">単語帳</button>
-        <button data-view="stats" class="tab">記録</button>
+        <button data-view="today" class="tab">今日の学習</button>
       </nav>
-      <div id="view"></div>
+      <div id="app-content"></div>
     </section>
   </main>
 
-  <dialog id="bookDialog">
-    <form id="bookForm" method="dialog">
-      <h2 id="bookDialogTitle">単語帳を追加</h2>
-      <input type="hidden" id="bookId">
-      <label>単語帳名<input id="bookName" required maxlength="100"></label>
-      <div class="two">
-        <label>開始日<input id="bookStart" type="date" required></label>
-        <label>目標日<input id="bookTarget" type="date" required></label>
-      </div>
-      <div class="two">
-        <label>総語数<input id="bookTotal" type="number" min="1" required></label>
-        <label>1範囲の語数<input id="bookRangeSize" type="number" min="1" required></label>
-      </div>
-      <label>評価項目（カンマ区切り）
-        <input id="bookSkills" required placeholder="英語→日本語,日本語→英語,スペル">
-      </label>
-      <p class="muted small">既存の単語帳は、編集時に範囲の再生成を行いません。</p>
-      <div class="row end">
-        <button type="button" id="cancelBook" class="secondary">キャンセル</button>
-        <button type="submit">保存</button>
-      </div>
-    </form>
-  </dialog>
-
+  <div id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
