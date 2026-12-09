@@ -1,18 +1,9 @@
 {
-  "name": "単語帳 学習管理",
+  "name": "単語帳の進捗管理",
   "short_name": "単語帳管理",
-  "description": "紙の単語帳の範囲・復習スケジュールを管理します。",
   "start_url": "./",
-  "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f7f6",
-  "theme_color": "#176b5b",
-  "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "background_color": "#f7f8fc",
+  "theme_color": "#f7f8fc",
+  "description": "紙の単語帳を範囲単位で管理する学習アプリ"
 }
