@@ -1,103 +1,59 @@
-import { createClient } from
-  "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
-const SUPABASE_URL = "https://tzasyqkbgyzaaxjfmsnz.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_NGMdyqsufIIDa8jpLS6KJQ_rNlrb4la";
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-
-const $ = (s) => document.querySelector(s);
-const view = $("#view");
-const authPanel = $("#authPanel");
-const appPanel = $("#appPanel");
-const dialog = $("#bookDialog");
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (selector) => document.querySelector(selector);
+const content = $("#app-content");
 
 let user = null;
 let books = [];
 let skills = [];
 let ranges = [];
 let states = [];
-let logs = [];
-let currentView = "today";
+let currentView = "home";
+let toastTimer;
 
-function esc(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
-}
-function todayISO() {
+const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function addDays(iso, days) {
+};
+const addDays = (iso, n) => {
   const d = new Date(`${iso}T12:00:00`);
-  d.setDate(d.getDate() + days);
+  d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function daysBetween(a, b) {
-  return Math.ceil((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
-}
-function bookSkills(bookId) {
-  return skills.filter(s => s.book_id === bookId && s.enabled);
-}
-function bookRanges(bookId) {
-  return ranges.filter(r => r.book_id === bookId && r.active);
-}
-function rangeStates(rangeId) {
-  return states.filter(s => s.range_id === rangeId);
-}
-function itemCount(range) {
-  return range.end_no - range.start_no + 1;
-}
-function message(text, target = "#authMessage") {
-  const el = $(target);
-  if (el) el.textContent = text;
-}
-function showError(error) {
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
+const words = r => r.end_no - r.start_no + 1;
+const rangeLabel = r => `${r.start_no}～${r.end_no}`;
+const showToast = (message) => {
+  const el = $("#toast");
+  el.textContent = message;
+  el.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.style.display = "none", 2800);
+};
+const fail = (error) => {
   console.error(error);
-  alert(error?.message || "処理に失敗しました。");
-}
+  showToast(error?.message || "処理に失敗しました");
+};
 
-async function refreshData() {
-  const [b, sk, r, st, lg] = await Promise.all([
-    supabase.from("books").select("*").order("created_at"),
-    supabase.from("book_skills").select("*").order("sort_order"),
-    supabase.from("study_ranges").select("*").order("start_no"),
-    supabase.from("range_skill_states").select("*"),
-    supabase.from("study_logs").select("*").order("studied_at", { ascending: false })
-  ]);
-  for (const x of [b, sk, r, st, lg]) if (x.error) throw x.error;
-  books = b.data;
-  skills = sk.data;
-  ranges = r.data;
-  states = st.data;
-  logs = lg.data;
-  render();
-}
-function setSignedIn(session) {
-  user = session?.user ?? null;
-  authPanel.classList.toggle("hidden", !!user);
-  appPanel.classList.toggle("hidden", !user);
-  $("#signOutBtn").classList.toggle("hidden", !user);
-  $("#userLabel").textContent = user?.email || "ログインしてください";
-  if (user) refreshData().catch(showError);
-}
-supabase.auth.getSession().then(({ data }) => setSignedIn(data.session));
-supabase.auth.onAuthStateChange((_event, session) => setSignedIn(session));
-
-$("#authForm").addEventListener("submit", async (e) => {
+$("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  message("送信中…");
-  const email = $("#emailInput").value.trim();
-  const { error } = await supabase.auth.signInWithOtp({
+  const email = $("#email-input").value.trim();
+  const { error } = await db.auth.signInWithOtp({
     email,
     options: { emailRedirectTo: location.href.split("#")[0] }
   });
-  message(error ? error.message : "ログイン用リンクをメールで確認してください。");
+  $("#login-message").textContent = error ? error.message : "ログインリンクをメールで確認してください。";
 });
-$("#signOutBtn").addEventListener("click", async () => {
-  const { error } = await supabase.auth.signOut({ scope: "local" });
-  if (error) showError(error);
+
+$("#logout-button").addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+  if (error) fail(error);
 });
+
 document.querySelectorAll(".tab").forEach(button => {
   button.addEventListener("click", () => {
     currentView = button.dataset.view;
@@ -106,343 +62,459 @@ document.querySelectorAll(".tab").forEach(button => {
   });
 });
 
-function bookSummary(book) {
-  const rs = bookRanges(book.id);
-  const learned = rs.filter(r => !!r.first_studied_at)
-    .reduce((sum, r) => sum + itemCount(r), 0);
-  const mastered = rs.filter(r => {
-    const enabled = bookSkills(book.id);
-    const ss = rangeStates(r.id);
-    return enabled.length > 0 &&
-      enabled.every(skill => ss.find(s => s.skill_id === skill.id)?.mastered_at);
-  }).reduce((sum, r) => sum + itemCount(r), 0);
-  return { rs, learned, mastered, pct: Math.round(mastered / book.total_items * 100) };
+db.auth.onAuthStateChange((_event, session) => {
+  user = session?.user ?? null;
+  updateAuthUI();
+  if (user) refresh().catch(fail);
+});
+
+async function init() {
+  const { data, error } = await db.auth.getSession();
+  if (error) fail(error);
+  user = data.session?.user ?? null;
+  updateAuthUI();
+  if (user) await refresh();
+}
+function updateAuthUI() {
+  $("#login-panel").classList.toggle("hidden", !!user);
+  $("#app-panel").classList.toggle("hidden", !user);
+  $("#logout-button").classList.toggle("hidden", !user);
+  $("#user-label").textContent = user?.email || "";
+}
+async function refresh() {
+  const [b, s, r, st] = await Promise.all([
+    db.from("books").select("*").order("created_at"),
+    db.from("book_skills").select("*").order("position"),
+    db.from("study_ranges").select("*").eq("active", true).order("start_no"),
+    db.from("range_skill_states").select("*")
+  ]);
+  for (const q of [b, s, r, st]) if (q.error) throw q.error;
+  books = b.data; skills = s.data; ranges = r.data; states = st.data;
+  render();
 }
 
-function recommendedNewItems(book) {
-  const rs = bookRanges(book.id);
-  const unlearned = rs.filter(r => !r.first_studied_at);
-  const remainingItems = unlearned.reduce((n, r) => n + itemCount(r), 0);
-  if (!remainingItems) return 0;
-  const finalReviewSpan = (book.review_intervals_days || [1, 2, 4, 7, 7])
-    .reduce((a, b) => a + b, 0);
-  const lastNewDay = addDays(book.target_on, -finalReviewSpan);
-  const daysForNew = Math.max(1, daysBetween(todayISO(), lastNewDay) + 1);
-  return Math.min(remainingItems, Math.ceil(remainingItems / daysForNew));
+function bookSkills(bookId) { return skills.filter(s => s.book_id === bookId); }
+function bookRanges(bookId) { return ranges.filter(r => r.book_id === bookId); }
+function stateFor(rangeId, skillId) {
+  return states.find(s => s.range_id === rangeId && s.skill_id === skillId);
+}
+function isLearned(range) { return !!range.learned_at; }
+function stateDue(s) { return s?.due_date && s.due_date <= today() && !s.mastered; }
+function rangeHasDue(range) {
+  return bookSkills(range.book_id).some(skill => stateDue(stateFor(range.id, skill.id)));
+}
+function dueSkills(range) {
+  return bookSkills(range.book_id).filter(skill => stateDue(stateFor(range.id, skill.id)));
+}
+
+function planForBook(book) {
+  const activeRanges = bookRanges(book.id);
+  const totalWords = Number(book.total_words);
+  const learnedWords = activeRanges.filter(isLearned).reduce((n, r) => n + words(r), 0);
+  const remaining = Math.max(0, totalWords - learnedWords);
+  const dueToday = activeRanges.filter(r => rangeHasDue(r))
+    .reduce((n, r) => n + words(r), 0);
+
+  const start = today();
+  const end = book.target_date < start ? start : book.target_date;
+  const days = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+
+  // 既存の復習予定を日別に置く。
+  const load = Object.fromEntries(days.map(d => [d, 0]));
+  const intervals = book.review_intervals || [1, 2, 4, 7, 7];
+  for (const r of activeRanges.filter(isLearned)) {
+    for (const skill of bookSkills(book.id)) {
+      const s = stateFor(r.id, skill.id);
+      if (s && !s.mastered && s.due_date && load[s.due_date] !== undefined) {
+        load[s.due_date] += words(r);
+      }
+    }
+  }
+
+  // 未学習範囲を、将来の復習分も含む負荷が最も低い日へ配置する。
+  const unlearned = activeRanges.filter(r => !isLearned(r));
+  const assignments = {};
+  for (const r of unlearned) {
+    let bestDay = days[0] || start;
+    let bestScore = Infinity;
+    for (const day of days) {
+      const future = Object.fromEntries(days.map(d => [d, load[d]]));
+      future[day] += words(r);
+      for (const interval of intervals) {
+        const due = addDays(day, Number(interval));
+        if (future[due] !== undefined) {
+          future[due] += words(r) * Math.max(1, bookSkills(book.id).length);
+        }
+      }
+      const score = Math.max(...Object.values(future), 0) + load[day] * 0.01;
+      if (score < bestScore) { bestScore = score; bestDay = day; }
+    }
+    assignments[bestDay] = (assignments[bestDay] || 0) + words(r);
+    load[bestDay] += words(r);
+    for (const interval of intervals) {
+      const due = addDays(bestDay, Number(interval));
+      if (load[due] !== undefined) load[due] += words(r) * Math.max(1, bookSkills(book.id).length);
+    }
+  }
+
+  const remainingDays = Math.max(1, days.length);
+  const plannedToday = assignments[start] || 0;
+  const averageNew = remaining ? Math.ceil(remaining / remainingDays) : 0;
+  const deadlineMiss = book.target_date < start || remaining > 0 && assignmentsTotal(assignments) < remaining;
+  return { learnedWords, remaining, dueToday, plannedToday, averageNew, deadlineMiss, assignments };
+}
+function assignmentsTotal(a) {
+  return Object.values(a).reduce((x, y) => x + y, 0);
+}
+function progressPct(book) {
+  const p = planForBook(book);
+  return Math.min(100, Math.round(p.learnedWords / Number(book.total_words) * 100));
 }
 
 function render() {
   if (!user) return;
-  if (currentView === "books") renderBooks();
-  else if (currentView === "stats") renderStats();
+  if (currentView === "home") renderHome();
+  else if (currentView === "books") renderBooks();
   else renderToday();
 }
 
-function renderToday() {
-  const today = todayISO();
-  const dueByRange = new Map();
-  for (const state of states) {
-    if (state.due_on && state.due_on <= today) {
-      const list = dueByRange.get(state.range_id) || [];
-      list.push(state);
-      dueByRange.set(state.range_id, list);
-    }
-  }
-  const tasks = [];
-  for (const book of books) {
-    for (const range of bookRanges(book.id)) {
-      const due = dueByRange.get(range.id) || [];
-      const isNew = !range.first_studied_at;
-      if (isNew || due.length) tasks.push({ book, range, due, isNew });
-    }
-  }
-
-  const overdueCount = [...dueByRange.values()].flat().filter(s => s.due_on < today).length;
-  const newPlan = books.reduce((n, b) => n + recommendedNewItems(b), 0);
-  const dueWords = [...dueByRange.keys()].reduce((n, id) => {
-    const r = ranges.find(x => x.id === id);
-    return n + (r ? itemCount(r) : 0);
-  }, 0);
-
-  view.innerHTML = `
-    <section class="panel">
-      <h2>今日の学習</h2>
-      <p>新規学習の目安：<strong>${newPlan}語</strong>　
-         復習対象：約<strong>${dueWords}語</strong></p>
-      <p>${overdueCount
-        ? `<span class="badge danger">期限超過の評価項目 ${overdueCount}件</span>`
-        : `<span class="badge good">期限超過なし</span>`}</p>
-      <p class="small muted">新規量は目標日までの初回学習量から計算した目安です。将来の復習集中や学習時間はまだ予測に含みません。</p>
+function renderHome() {
+  const plans = books.map(book => ({ book, plan: planForBook(book) }));
+  const newTotal = plans.reduce((n, x) => n + x.plan.plannedToday, 0);
+  const reviewTotal = plans.reduce((n, x) => n + x.plan.dueToday, 0);
+  const overdue = ranges.filter(r => r.book_id && rangeHasDue(r));
+  content.innerHTML = `
+    <section class="grid">
+      <div class="card"><span class="muted">今日の新規学習予定</span><h2>${newTotal}語</h2></div>
+      <div class="card"><span class="muted">今日の復習対象</span><h2>${reviewTotal}語</h2></div>
+      <div class="card"><span class="muted">復習期限の範囲</span><h2>${overdue.length}範囲</h2></div>
     </section>
-    ${tasks.length ? tasks.map(t => taskHTML(t)).join("") :
-      `<section class="panel">今日のタスクはありません。</section>`}
-  `;
-  bindTaskButtons();
-}
-function taskHTML({ book, range, due, isNew }) {
-  const overdue = due.some(s => s.due_on < todayISO());
-  const skillList = isNew ? bookSkills(book.id) :
-    bookSkills(book.id).filter(k => due.some(s => s.skill_id === k.id));
-  return `
-    <section class="card task ${overdue ? "overdue" : ""}">
-      <div class="range-title">${esc(book.name)}：${range.start_no}〜${range.end_no}番</div>
-      <p class="muted">${isNew ? "初回学習" : overdue ? "期限超過の復習" : "今日の復習"} ・ ${itemCount(range)}語</p>
-      <button data-action="toggle" data-id="${range.id}">結果を記録</button>
-      <div id="form-${range.id}" class="hidden"></div>
+    <section class="panel">
+      <h2>単語帳の進捗</h2>
+      ${plans.length ? plans.map(({book, plan}) => `
+        <article class="card">
+          <h3>${esc(book.name)}</h3>
+          <div class="muted">${plan.learnedWords} / ${book.total_words}語 ・ 目標 ${esc(book.target_date)}</div>
+          <div class="progress"><span style="width:${progressPct(book)}%"></span></div>
+          <div>進捗 ${progressPct(book)}% ・ 今日の新規 ${plan.plannedToday}語 ・ 復習 ${plan.dueToday}語</div>
+          <div class="muted">残り ${Math.max(0, Math.ceil((new Date(book.target_date + "T12:00:00") - new Date(today() + "T12:00:00")) / 86400000))}日</div>
+          ${plan.deadlineMiss ? `<p class="badge overdue">目標日を過ぎているか、計画上の負荷を確認してください</p>` : ""}
+        </article>`).join("") : `<p>まず単語帳を登録してください。</p>`}
+      ${renderCreateForm()}
     </section>`;
+  bindCreateForm();
 }
-function bindTaskButtons() {
-  view.querySelectorAll('[data-action="toggle"]').forEach(btn => {
-    btn.addEventListener("click", () => {
-      const range = ranges.find(r => r.id === btn.dataset.id);
-      const book = books.find(b => b.id === range.book_id);
-      const isNew = !range.first_studied_at;
-      const dueIds = new Set(rangeStates(range.id)
-        .filter(s => s.due_on && s.due_on <= todayISO()).map(s => s.skill_id));
-      const relevantSkills = isNew ? bookSkills(book.id) :
-        bookSkills(book.id).filter(s => dueIds.has(s.id));
-      const form = $(`#form-${range.id}`);
-      form.classList.toggle("hidden");
-      if (!form.innerHTML) {
-        form.innerHTML = `
-          <form class="resultForm" data-range="${range.id}" data-new="${isNew}">
-            ${relevantSkills.map(skill => `
-              <fieldset>
-                <legend>${esc(skill.label)}</legend>
-                <div class="radio-row">
-                  <label><input required type="radio" name="${skill.id}" value="solid">覚えていた</label>
-                  <label><input type="radio" name="${skill.id}" value="hesitated">少し迷った</label>
-                  <label><input type="radio" name="${skill.id}" value="forgot">思い出せなかった</label>
-                </div>
-              </fieldset>`).join("")}
-            <button type="submit">保存</button>
-          </form>`;
-        form.querySelector("form").addEventListener("submit", saveResult);
-      }
-    });
-  });
+
+function renderCreateForm() {
+  return `
+    <details class="card">
+      <summary>単語帳を追加</summary>
+      <form id="create-book-form" class="grid">
+        <label>単語帳名<input name="name" required placeholder="例：英単語帳"></label>
+        <label>開始日<input name="start_date" type="date" value="${today()}" required></label>
+        <label>目標日<input name="target_date" type="date" value="${addDays(today(), 30)}" required></label>
+        <label>総語数<input name="total_words" type="number" min="1" value="2000" required></label>
+        <label>範囲あたりの語数<input name="range_size" type="number" min="1" value="100" required></label>
+        <label>評価項目（カンマ区切り）
+          <input name="skills" value="英語→日本語,日本語→英語,スペル" required>
+        </label>
+        <label>復習間隔（日・カンマ区切り）
+          <input name="intervals" value="1,2,4,7,7" required>
+        </label>
+        <button type="submit">登録する</button>
+      </form>
+    </details>`;
 }
-async function saveResult(e) {
-  e.preventDefault();
-  const form = e.currentTarget;
-  const range = ranges.find(r => r.id === form.dataset.range);
-  const book = books.find(b => b.id === range.book_id);
-  const isNew = form.dataset.new === "true";
-  const resultBySkill = {};
-  const updates = [];
 
-  for (const input of form.querySelectorAll('input[type="radio"]:checked')) {
-    const skill = skills.find(s => s.id === input.name);
-    const old = states.find(s => s.range_id === range.id && s.skill_id === skill.id);
-    if (!old) throw new Error("評価状態がありません。画面を再読み込みしてください。");
-
-    const outcome = input.value;
-    let stage = old.stage;
-    let dueOn = null;
-    let masteredAt = null;
-
-    if (outcome === "solid") {
-      stage += 1;
-      if (stage >= book.review_intervals_days.length) {
-        masteredAt = new Date().toISOString();
-      } else {
-        dueOn = addDays(todayISO(), book.review_intervals_days[stage - 1]);
-      }
-    } else {
-      if (outcome === "forgot") stage = 0;
-      dueOn = addDays(todayISO(), 1);
+function bindCreateForm() {
+  const form = $("#create-book-form");
+  if (!form) return;
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const total = Number(fd.get("total_words"));
+    const size = Number(fd.get("range_size"));
+    const skillNames = String(fd.get("skills")).split(",").map(x => x.trim()).filter(Boolean);
+    const intervals = String(fd.get("intervals")).split(",").map(Number);
+    if (!skillNames.length || intervals.some(n => !Number.isInteger(n) || n < 1)) {
+      return showToast("評価項目と復習間隔を確認してください");
     }
+    try {
+      const { data: book, error } = await db.from("books").insert({
+        user_id: user.id, name: fd.get("name"), start_date: fd.get("start_date"),
+        target_date: fd.get("target_date"), total_words: total,
+        range_size: size, review_intervals: intervals
+      }).select().single();
+      if (error) throw error;
 
-    resultBySkill[skill.code] = outcome;
-    updates.push({
-      id: old.id,
-      user_id: user.id,
-      stage,
-      due_on: dueOn,
-      mastered_at: masteredAt,
-      last_result: outcome,
-      updated_at: new Date().toISOString()
-    });
-  }
+      const skillRows = skillNames.map((name, position) => ({
+        user_id: user.id, book_id: book.id, name, position
+      }));
+      const { data: newSkills, error: skillError } = await db.from("book_skills")
+        .insert(skillRows).select();
+      if (skillError) throw skillError;
 
-  if (!Object.keys(resultBySkill).length) return;
-  if (isNew) {
-    const { error: logError } = await supabase.from("study_logs").insert({
-      user_id: user.id,
-      book_id: book.id,
-      range_id: range.id,
-      range_start_no: range.start_no,
-      range_end_no: range.end_no,
-      items_count: itemCount(range)
-    });
-    if (logError) return showError(logError);
+      const rangeRows = [];
+      for (let start = 1; start <= total; start += size) {
+        rangeRows.push({
+          user_id: user.id, book_id: book.id, start_no: start,
+          end_no: Math.min(total, start + size - 1)
+        });
+      }
+      const { data: newRanges, error: rangeError } = await db.from("study_ranges")
+        .insert(rangeRows).select();
+      if (rangeError) throw rangeError;
 
-    const { error: rangeError } = await supabase.from("study_ranges")
-      .update({ first_studied_at: new Date().toISOString() }).eq("id", range.id);
-    if (rangeError) return showError(rangeError);
-  }
+      const stateRows = newRanges.flatMap(r => newSkills.map(s => ({
+        user_id: user.id, book_id: book.id, range_id: r.id, skill_id: s.id
+      })));
+      const { error: stateError } = await db.from("range_skill_states").insert(stateRows);
+      if (stateError) throw stateError;
 
-  const { error: eventError } = await supabase.from("review_events").insert({
-    user_id: user.id,
-    book_id: book.id,
-    range_id: range.id,
-    range_start_no: range.start_no,
-    range_end_no: range.end_no,
-    event_type: isNew ? "initial_check" : "review",
-    skill_results: resultBySkill
+      showToast("単語帳を登録しました");
+      await refresh();
+    } catch (error) { fail(error); }
   });
-  if (eventError) return showError(eventError);
-
-  for (const update of updates) {
-    const { id, ...values } = update;
-    const { error } = await supabase.from("range_skill_states")
-      .update(values).eq("id", id);
-    if (error) return showError(error);
-  }
-  await refreshData();
 }
 
 function renderBooks() {
-  view.innerHTML = `
-    <div class="row" style="justify-content:space-between">
-      <h2>単語帳</h2><button id="addBook">追加</button>
+  content.innerHTML = `
+    ${renderCreateForm()}
+    ${books.map(book => {
+      const list = bookRanges(book.id);
+      const p = planForBook(book);
+      return `<section class="panel">
+        <h2>${esc(book.name)}</h2>
+        <div class="muted">${book.total_words}語・範囲 ${book.range_size}語・目標 ${esc(book.target_date)}</div>
+        <div class="progress"><span style="width:${progressPct(book)}%"></span></div>
+        <p>${p.learnedWords}語学習済み / ${book.total_words}語 ・ ${progressPct(book)}%</p>
+        <details class="card">
+          <summary>設定を編集</summary>
+          <form class="edit-book-form grid" data-id="${book.id}">
+            <label>名称<input name="name" value="${esc(book.name)}" required></label>
+            <label>開始日<input name="start_date" type="date" value="${esc(book.start_date)}" required></label>
+            <label>目標日<input name="target_date" type="date" value="${esc(book.target_date)}" required></label>
+            <label>総語数<input name="total_words" type="number" min="1" value="${book.total_words}" required></label>
+            <label>範囲サイズ（設定値）<input name="range_size" type="number" min="1" value="${book.range_size}" required></label>
+            <label>復習間隔<input name="intervals" value="${book.review_intervals.join(",")}" required></label>
+            <button type="submit">設定を保存</button>
+          </form>
+          <button class="danger small delete-book" data-id="${book.id}">この単語帳を削除</button>
+        </details>
+        <h3>範囲</h3>
+        <div class="list">${list.map(r => renderRangeCard(r)).join("")}</div>
+      </section>`;
+    }).join("")}
+    ${books.length ? "" : "<p>単語帳はまだありません。</p>"}`;
+  bindCreateForm();
+  bindBookActions();
+  bindRangeActions();
+}
+
+function renderRangeCard(r) {
+  const book = books.find(b => b.id === r.book_id);
+  const statesForRange = bookSkills(r.book_id).map(skill => {
+    const s = stateFor(r.id, skill.id);
+    return `${esc(skill.name)}: ${s?.mastered ? "習得済み" : s?.due_date ? `次回 ${esc(s.due_date)}` : "未学習"}`;
+  });
+  const due = rangeHasDue(r);
+  return `<article class="card range-card">
+    <div class="row">
+      <span class="range-title">${esc(book?.name)} / ${rangeLabel(r)}（${words(r)}語）</span>
+      ${due ? `<span class="badge overdue">復習期限</span>` : ""}
+      ${isLearned(r) ? `<span class="badge">学習済み</span>` : `<span class="badge">未学習</span>`}
     </div>
-    ${books.length ? books.map(book => {
-      const s = bookSummary(book);
-      const remaining = Math.max(0, daysBetween(todayISO(), book.target_on));
-      return `<article class="card">
-        <div class="row" style="justify-content:space-between">
-          <h3>${esc(book.name)}</h3>
-          <div class="row">
-            <button class="secondary" data-edit="${book.id}">編集</button>
-            <button class="secondary" data-delete="${book.id}">削除</button>
-          </div>
-        </div>
-        <p>${s.learned}/${book.total_items}語 学習済み　
-           習得済み ${s.mastered}語　目標まで ${remaining}日</p>
-        <div class="bar"><span style="width:${s.pct}%"></span></div>
-        <p class="small muted">範囲 ${book.range_size}語ごと ・ 習得率 ${s.pct}%</p>
-      </article>`;
-    }).join("") : `<section class="panel">単語帳を追加してください。</section>`}
-  `;
-  $("#addBook").addEventListener("click", () => openBookDialog());
-  view.querySelectorAll("[data-edit]").forEach(b =>
-    b.addEventListener("click", () => openBookDialog(books.find(x => x.id === b.dataset.edit))));
-  view.querySelectorAll("[data-delete]").forEach(b =>
-    b.addEventListener("click", () => deleteBook(b.dataset.delete)));
+    <div class="muted">${statesForRange.join(" ・ ")}</div>
+    <div class="actions">
+      ${!isLearned(r) ? `<button class="small learn-range" data-id="${r.id}">初回学習を記録</button>` : ""}
+      <button class="secondary small split-range" data-id="${r.id}">分割</button>
+      <button class="secondary small merge-range" data-id="${r.id}">隣の範囲と統合</button>
+    </div>
+  </article>`;
 }
-function openBookDialog(book = null) {
-  $("#bookDialogTitle").textContent = book ? "単語帳を編集" : "単語帳を追加";
-  $("#bookId").value = book?.id || "";
-  $("#bookName").value = book?.name || "";
-  $("#bookStart").value = book?.start_on || todayISO();
-  $("#bookTarget").value = book?.target_on || addDays(todayISO(), 30);
-  $("#bookTotal").value = book?.total_items || "";
-  $("#bookRangeSize").value = book?.range_size || "";
-  $("#bookSkills").value = book
-    ? bookSkills(book.id).map(s => s.label).join(",")
-    : "英語→日本語,日本語→英語,スペル";
-  dialog.showModal();
-}
-$("#cancelBook").addEventListener("click", () => dialog.close());
-$("#bookForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    const id = $("#bookId").value;
-    const payload = {
-      user_id: user.id,
-      name: $("#bookName").value.trim(),
-      start_on: $("#bookStart").value,
-      target_on: $("#bookTarget").value,
-      total_items: Number($("#bookTotal").value),
-      range_size: Number($("#bookRangeSize").value)
-    };
-    if (payload.target_on < payload.start_on) throw new Error("目標日は開始日以降にしてください。");
 
-    if (id) {
-      const { error } = await supabase.from("books").update({
-        name: payload.name,
-        start_on: payload.start_on,
-        target_on: payload.target_on,
-        total_items: payload.total_items,
-        range_size: payload.range_size,
-        updated_at: new Date().toISOString()
-      }).eq("id", id);
-      if (error) throw error;
-    } else {
-      const { data: book, error } = await supabase.from("books")
-        .insert(payload).select().single();
-      if (error) throw error;
-
-      const labels = $("#bookSkills").value.split(",").map(x => x.trim()).filter(Boolean);
-      if (!labels.length) throw new Error("評価項目を1つ以上入力してください。");
-
-      const { data: newSkills, error: skillError } = await supabase.from("book_skills")
-        .insert(labels.map((label, i) => ({
-          user_id: user.id, book_id: book.id, code: `skill_${i + 1}`,
-          label, sort_order: i
-        }))).select();
-      if (skillError) throw skillError;
-
-      const newRanges = [];
-      for (let start = 1; start <= book.total_items; start += book.range_size) {
-        newRanges.push({
-          user_id: user.id,
-          book_id: book.id,
-          start_no: start,
-          end_no: Math.min(start + book.range_size - 1, book.total_items)
-        });
+function bindBookActions() {
+  document.querySelectorAll(".edit-book-form").forEach(form => {
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const intervals = String(fd.get("intervals")).split(",").map(Number);
+      if (intervals.some(n => !Number.isInteger(n) || n < 1)) {
+        return showToast("復習間隔を確認してください");
       }
-      const { data: insertedRanges, error: rangeError } = await supabase.from("study_ranges")
-        .insert(newRanges).select();
-      if (rangeError) throw rangeError;
+      const id = form.dataset.id;
+      const { error } = await db.from("books").update({
+        name: fd.get("name"), start_date: fd.get("start_date"),
+        target_date: fd.get("target_date"), total_words: Number(fd.get("total_words")),
+        range_size: Number(fd.get("range_size")), review_intervals: intervals
+      }).eq("id", id);
+      if (error) return fail(error);
+      showToast("設定を保存しました。範囲の再構成は分割・統合で行ってください。");
+      await refresh();
+    });
+  });
 
-      const initialStates = insertedRanges.flatMap(r =>
-        newSkills.map(s => ({
-          user_id: user.id, book_id: book.id, range_id: r.id, skill_id: s.id
-        }))
-      );
-      const { error: stateError } = await supabase.from("range_skill_states").insert(initialStates);
-      if (stateError) throw stateError;
-    }
-    dialog.close();
-    await refreshData();
-  } catch (error) {
-    showError(error);
-  }
-});
-async function deleteBook(id) {
-  if (!confirm("この単語帳と関連する学習記録を削除します。よろしいですか？")) return;
-  const { error } = await supabase.from("books").delete().eq("id", id);
-  if (error) return showError(error);
-  await refreshData();
+  document.querySelectorAll(".delete-book").forEach(button => {
+    button.addEventListener("click", async () => {
+      if (!confirm("この単語帳と関連する学習記録を削除しますか？")) return;
+      const { error } = await db.from("books").delete().eq("id", button.dataset.id);
+      if (error) return fail(error);
+      await refresh();
+    });
+  });
 }
 
-function renderStats() {
-  const totalReviews = books.map(b => b.id);
-  const mastered = books.reduce((n, b) => n + bookSummary(b).mastered, 0);
-  const learned = books.reduce((n, b) => n + bookSummary(b).learned, 0);
-  const overdue = states.filter(s => s.due_on && s.due_on < todayISO()).length;
-  view.innerHTML = `
+function bindRangeActions() {
+  document.querySelectorAll(".learn-range").forEach(button => {
+    button.addEventListener("click", async () => {
+      const r = ranges.find(x => x.id === button.dataset.id);
+      const book = books.find(x => x.id === r.book_id);
+      try {
+        const { error: logError } = await db.from("study_logs").insert({
+          user_id: user.id, book_id: book.id, range_id: r.id,
+          studied_at: today(), word_count: words(r)
+        });
+        if (logError) throw logError;
+        const firstDue = addDays(today(), Number(book.review_intervals[0] || 1));
+        const { error: rangeError } = await db.from("study_ranges")
+          .update({ learned_at: today() }).eq("id", r.id);
+        if (rangeError) throw rangeError;
+        const { error: stateError } = await db.from("range_skill_states")
+          .update({ stage: 0, due_date: firstDue, mastered: false, updated_at: new Date().toISOString() })
+          .eq("range_id", r.id);
+        if (stateError) throw stateError;
+        await refresh();
+      } catch (error) { fail(error); }
+    });
+  });
+
+  document.querySelectorAll(".split-range").forEach(button => {
+    button.addEventListener("click", async () => {
+      const r = ranges.find(x => x.id === button.dataset.id);
+      const splitAfter = Number(prompt(`${rangeLabel(r)} のどこで分割しますか？\n左側の終了番号を入力してください。`));
+      if (!Number.isInteger(splitAfter)) return;
+      const { error } = await db.rpc("split_study_range", {
+        p_range_id: r.id, p_split_after: splitAfter
+      });
+      if (error) return fail(error);
+      await refresh();
+    });
+  });
+
+  document.querySelectorAll(".merge-range").forEach(button => {
+    button.addEventListener("click", async () => {
+      const r = ranges.find(x => x.id === button.dataset.id);
+      const adjacent = ranges.find(x => x.book_id === r.book_id &&
+        (x.end_no + 1 === r.start_no || r.end_no + 1 === x.start_no));
+      if (!adjacent) return showToast("隣接する範囲がありません");
+      if (!confirm(`${rangeLabel(r)} と ${rangeLabel(adjacent)} を統合しますか？`)) return;
+      const { error } = await db.rpc("merge_study_ranges", {
+        p_range_a: r.id, p_range_b: adjacent.id
+      });
+      if (error) return fail(error);
+      await refresh();
+    });
+  });
+}
+
+function renderToday() {
+  const tasks = ranges.filter(r => !isLearned(r) || rangeHasDue(r));
+  content.innerHTML = `
     <section class="panel">
-      <h2>学習記録</h2>
-      <p>累計初回学習：<strong>${logs.reduce((n, l) => n + l.items_count, 0)}語</strong></p>
-      <p>学習済み範囲の語数：<strong>${learned}語</strong></p>
-      <p>習得済み語数：<strong>${mastered}語</strong></p>
-      <p>期限超過の評価項目：<strong>${overdue}件</strong></p>
-      <p>登録単語帳：${totalReviews.length}冊</p>
-    </section>
-    <section class="panel">
-      <h3>最近の初回学習</h3>
-      ${logs.slice(0, 30).map(l => {
-        const b = books.find(x => x.id === l.book_id);
-        return `<p>${esc(b?.name || "削除済み単語帳")}　
-          ${l.range_start_no}〜${l.range_end_no}番　
-          ${new Date(l.studied_at).toLocaleDateString("ja-JP")}</p>`;
-      }).join("") || "<p>記録はまだありません。</p>"}
+      <h2>今日の学習</h2>
+      <p class="muted">${today()} ・ 初回学習または復習期限の範囲を表示しています。</p>
+      ${tasks.length ? `<div class="list">${tasks.map(r => renderTodayCard(r)).join("")}</div>` : "<p>今日の対象範囲はありません。</p>"}
     </section>`;
+  bindRangeActions();
+  bindReviews();
+}
+
+function renderTodayCard(r) {
+  const book = books.find(b => b.id === r.book_id);
+  if (!isLearned(r)) {
+    return `<article class="card">
+      <h3>${esc(book.name)} / ${rangeLabel(r)}（${words(r)}語）</h3>
+      <p class="muted">新規学習予定</p>
+      <button class="learn-range" data-id="${r.id}">初回学習を記録</button>
+    </article>`;
+  }
+  const due = dueSkills(r);
+  if (!due.length) return "";
+  return `<article class="card">
+    <h3>${esc(book.name)} / ${rangeLabel(r)}（${words(r)}語）</h3>
+    <p class="badge overdue">復習対象：${due.map(s => esc(s.name)).join("、")}</p>
+    ${due.map(skill => `
+      <label class="skill-row">
+        <span>${esc(skill.name)}</span>
+        <select data-range="${r.id}" data-skill="${skill.id}" class="review-result">
+          <option value="solid">完全に覚えていた</option>
+          <option value="hesitated">少し迷った</option>
+          <option value="forgot">思い出せなかった</option>
+        </select>
+      </label>`).join("")}
+    <button class="review-submit" data-id="${r.id}">復習結果を保存</button>
+  </article>`;
+}
+
+function bindReviews() {
+  document.querySelectorAll(".review-submit").forEach(button => {
+    button.addEventListener("click", async () => {
+      const range = ranges.find(r => r.id === button.dataset.id);
+      const book = books.find(b => b.id === range.book_id);
+      const selects = [...document.querySelectorAll(`.review-result[data-range="${range.id}"]`)];
+      try {
+        for (const select of selects) {
+          const skillId = select.dataset.skill;
+          const state = stateFor(range.id, skillId);
+          if (!state) continue;
+          const result = select.value;
+          const intervals = book.review_intervals.map(Number);
+          let stage = state.stage;
+          let due = null;
+          let mastered = false;
+
+          if (result === "solid") {
+            stage += 1;
+            if (stage >= intervals.length) {
+              mastered = true;
+            } else {
+              due = addDays(today(), intervals[stage]);
+            }
+          } else if (result === "hesitated") {
+            const interval = intervals[Math.min(stage, intervals.length - 1)] || 1;
+            due = addDays(today(), Math.max(1, Math.floor(interval / 2)));
+          } else {
+            stage = 0;
+            due = addDays(today(), 1);
+          }
+
+          const { error: eventError } = await db.from("review_events").insert({
+            user_id: user.id, book_id: book.id, range_id: range.id,
+            skill_id: skillId, result, reviewed_at: today(),
+            stage_before: state.stage, stage_after: stage, due_next: due
+          });
+          if (eventError) throw eventError;
+
+          const { error: stateError } = await db.from("range_skill_states")
+            .update({
+              stage, due_date: due, mastered, last_result: result,
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", state.id);
+          if (stateError) throw stateError;
+        }
+        showToast("復習結果を保存しました");
+        await refresh();
+      } catch (error) { fail(error); }
+    });
+  });
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(console.error);
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(console.error);
+  });
 }
+
+init().catch(fail);
