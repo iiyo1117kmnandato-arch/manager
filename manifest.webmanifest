@@ -1,12 +1,12 @@
 {
   "name": "単語帳 学習管理",
-  "short_name": "学習管理",
-  "lang": "ja",
+  "short_name": "単語帳管理",
+  "description": "紙の単語帳の範囲・復習スケジュールを管理します。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f7fb",
-  "theme_color": "#f5f7fb",
+  "background_color": "#f4f7f6",
+  "theme_color": "#176b5b",
   "icons": [
     {
       "src": "./icon.svg",
