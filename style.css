@@ -1,12 +1,13 @@
-:root {
+ :root {
   color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #202534;
   background: #f7f8fc;
   font-size: 16px;
+  -webkit-text-size-adjust: 100%;
 }
 * { box-sizing: border-box; }
-body { margin: 0; padding-bottom: env(safe-area-inset-bottom); }
+body { margin: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .topbar {
   position: sticky; top: 0; z-index: 2;
   display: flex; justify-content: space-between; align-items: center;
@@ -14,19 +15,11 @@ body { margin: 0; padding-bottom: env(safe-area-inset-bottom); }
   background: #fff; border-bottom: 1px solid #e7e9f0;
 }
 h1 { margin: 0; font-size: 1.15rem; }
-main { width: min(900px, 100%); margin: auto; padding: 16px; }
-.panel {
-  background: #fff; border: 1px solid #e6e8ef; border-radius: 14px;
-  padding: 18px; margin: 0 0 16px; box-shadow: 0 2px 8px #2025340a;
-}
+main { width: min(960px, 100%); margin: auto; padding: 16px; }
+.panel { background: #fff; border: 1px solid #e6e8ef; border-radius: 14px; padding: 18px; margin: 0 0 16px; box-shadow: 0 2px 8px #2025340a; }
 h2 { font-size: 1.1rem; margin: 0 0 14px; }
-button, input {
-  font: inherit; min-height: 44px; border-radius: 10px;
-}
-button {
-  border: 0; padding: 10px 14px; background: #315bea; color: white;
-  font-weight: 650; cursor: pointer; touch-action: manipulation;
-}
+button, input { font: inherit; min-height: 44px; border-radius: 10px; }
+button { border: 0; padding: 10px 14px; background: #315bea; color: white; font-weight: 650; cursor: pointer; touch-action: manipulation; }
 button:disabled { opacity: .55; cursor: wait; }
 button.secondary { background: #eef1f8; color: #26324d; }
 input { width: 100%; border: 1px solid #ccd1df; padding: 9px 11px; background: white; }
@@ -41,9 +34,7 @@ label { display: grid; gap: 6px; font-size: .92rem; }
 .stat { padding: 12px; background: #f3f5fb; border-radius: 10px; }
 .stat strong { display: block; font-size: 1.2rem; }
 .range-list { display: grid; gap: 8px; margin: 10px 0; }
-.range-card, .book-card {
-  padding: 12px; border: 1px solid #e5e8f0; border-radius: 10px;
-}
+.range-card, .book-card { padding: 12px; border: 1px solid #e5e8f0; border-radius: 10px; }
 .range-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .range-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .range-actions button { min-width: 75px; padding: 9px; }
@@ -53,6 +44,14 @@ label { display: grid; gap: 6px; font-size: .92rem; }
 .progress-fill { height: 100%; background: #315bea; }
 .book-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .overdue { color: #b42318; font-weight: 650; }
+.range-list-details, .range-detail { margin-top: 10px; }
+.range-list-details > summary, .range-detail > summary { cursor: pointer; padding: 8px 0; min-height: 44px; display: flex; align-items: center; }
+.range-meta { padding: 0 8px 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.table-scroll { max-height: 55vh; overflow: auto; border: 1px solid #e5e8f0; border-radius: 10px; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { padding: 10px 12px; border-bottom: 1px solid #e9ebf1; text-align: right; white-space: nowrap; }
+th:first-child { text-align: left; }
+thead { position: sticky; top: 0; background: #f3f5fb; z-index: 1; }
 .hidden { display: none !important; }
 @media (max-width: 600px) {
   main { padding: 12px; }
@@ -61,5 +60,10 @@ label { display: grid; gap: 6px; font-size: .92rem; }
   .full-width { grid-column: auto; }
   .summary-grid { grid-template-columns: repeat(2, 1fr); }
   .inline-form { flex-direction: column; }
-  .range-row, .book-head { align-items: flex-start; flex-direction: column; }
+  .range-row, .book-head { align-items: stretch; flex-direction: column; }
+  .range-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .range-actions button { min-width: 0; padding: 9px 5px; }
+  .book-tools button { flex: 1 1 140px; }
+  .table-scroll { max-height: 48vh; }
 }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

@@ -9,68 +9,36 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=3">
   <title>単語帳の進捗管理</title>
 </head>
 <body>
-  <header class="topbar">
-    <h1>単語帳の進捗管理</h1>
-    <button id="signOut" class="secondary hidden">ログアウト</button>
-  </header>
-
+  <header class="topbar"><h1>単語帳の進捗管理</h1><button id="signOut" class="secondary hidden">ログアウト</button></header>
   <main>
     <section id="authPanel" class="panel">
-      <h2>ログイン</h2>
-      <p>メールアドレスにログインリンクを送信します。</p>
-      <form id="loginForm" class="inline-form">
-        <input id="email" type="email" autocomplete="email" placeholder="メールアドレス" required>
-        <button type="submit">リンクを送信</button>
-      </form>
+      <h2>ログイン</h2><p>メールアドレスにログインリンクを送信します。</p>
+      <form id="loginForm" class="inline-form"><input id="email" type="email" autocomplete="email" placeholder="メールアドレス" required><button type="submit">リンクを送信</button></form>
       <p id="authMessage" class="message" aria-live="polite"></p>
     </section>
-
     <div id="appPanel" class="hidden">
-      <section class="panel">
-        <h2>今日の学習</h2>
-        <div id="todaySummary" class="summary-grid"></div>
-        <div id="todayNew" class="range-list"></div>
-        <div id="todayReviews" class="range-list"></div>
-      </section>
-
-      <section class="panel">
-        <h2>単語帳を登録</h2>
+      <section class="panel"><h2>今日の学習</h2><div id="todaySummary" class="summary-grid"></div><div id="todayNew" class="range-list"></div><div id="todayReviews" class="range-list"></div></section>
+      <section class="panel"><h2>目標日までの日別計画</h2><p id="forecastStatus" class="hint" aria-live="polite"></p><div id="forecast"></div><p class="muted">※計画は登録済みの復習間隔を使ったシミュレーションです。実際の復習結果で間隔・日付は更新されます。</p></section>
+      <section class="panel"><h2>単語帳を登録</h2>
         <form id="bookForm" class="form-grid">
-          <label>単語帳名
-            <input id="bookName" required maxlength="100" placeholder="例：英単語帳">
-          </label>
-          <label>開始日
-            <input id="startDate" type="date" required>
-          </label>
-          <label>目標完了日
-            <input id="targetDate" type="date" required>
-          </label>
-          <label>総語数
-            <input id="totalWords" type="number" min="1" required placeholder="例：2000">
-          </label>
-          <label>自動計算した1範囲の語数
-            <input id="rangeSize" type="number" readonly>
-          </label>
-          <p id="rangeHint" class="hint full-width"></p>
-          <button type="submit" class="full-width">単語帳を登録</button>
+          <label>単語帳名<input id="bookName" required maxlength="100" placeholder="例：英単語帳"></label>
+          <label>開始日<input id="startDate" type="date" required></label>
+          <label>目標完了日<input id="targetDate" type="date" required></label>
+          <label>総語数<input id="totalWords" type="number" min="1" required placeholder="例：2000"></label>
+          <label>自動計算した1範囲の語数<input id="rangeSize" type="number" readonly></label>
+          <p id="rangeHint" class="hint full-width"></p><button type="submit" class="full-width">単語帳を登録</button>
         </form>
       </section>
-
-      <section class="panel">
-        <h2>単語帳</h2>
-        <div id="books"></div>
-      </section>
-
+      <section class="panel"><h2>単語帳・範囲ごとの進捗</h2><div id="books"></div></section>
       <p id="appMessage" class="message" aria-live="polite"></p>
     </div>
   </main>
-
   <script src="./config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
