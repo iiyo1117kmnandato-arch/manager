@@ -5,5 +5,13 @@
   "display": "standalone",
   "background_color": "#f7f8fc",
   "theme_color": "#f7f8fc",
-  "description": "紙の単語帳を範囲単位で管理する学習アプリ"
+  "description": "紙の単語帳を範囲単位で管理する学習アプリ",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }

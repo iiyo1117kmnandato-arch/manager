@@ -105,8 +105,13 @@
     return (range.range_skill_states || [])[0] || null;
   }
 
+  // RPCがログを返さない場合でも、状態テーブルの更新を進捗に反映する。
   function learned(range) {
-    return (range.study_logs || []).length > 0;
+    const state = stateFor(range);
+    return (range.study_logs || []).length > 0
+      || !!state?.due_date
+      || !!state?.mastered
+      || (state?.stage || 0) > 0;
   }
 
   function wordsIn(range) {
@@ -142,12 +147,15 @@
 
     const unlearned = activeRanges(book).filter(r => !learned(r));
     const intervals = autoIntervals(book.start_date, book.target_date);
+    // 新規範囲は番号順に予定し、後の範囲が先に表示されないようにする。
+    let earliestDate = start;
 
     // 未学習範囲を、既存復習と将来の復習負担が偏らない日へ仮置きする。
     for (const range of unlearned) {
-      let bestDate = start;
+      let bestDate = earliestDate;
       let bestScore = Infinity;
-      for (let offset = 0; offset <= horizon; offset++) {
+      const earliestOffset = Math.max(0, dayDiff(start, earliestDate));
+      for (let offset = earliestOffset; offset <= horizon; offset++) {
         const candidate = dateAdd(start, offset);
         if (candidate > book.target_date) break;
 
@@ -176,6 +184,7 @@
         if (reviewDate <= book.target_date) addLoad(reviewDate, wordsIn(range));
       }
       range._plannedDate = bestDate;
+      earliestDate = bestDate;
     }
 
     return loads;
