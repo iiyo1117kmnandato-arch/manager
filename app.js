@@ -37,15 +37,15 @@
     return Math.min(50, Math.max(10, rounded));
   }
 
-  // 期限日数を使って、短い間隔から徐々に長くなる最大5段階の復習間隔を作る。
+  // 期限日数を使い、短い間隔から徐々に長くなる最大5段階の間隔を生成。
   function autoIntervals(start, target) {
     const totalDays = Math.max(1, dayDiff(start, target));
     const count = Math.min(5, Math.max(1, Math.floor(totalDays / 7)));
     const weights = Array.from({ length: count }, (_, i) => 2 ** i);
-    const weightTotal = weights.reduce((sum, n) => sum + n, 0);
+    const totalWeight = weights.reduce((sum, value) => sum + value, 0);
     let previous = 0;
     return weights.map((weight, i) => {
-      const cumulative = Math.round(totalDays * weights.slice(0, i + 1).reduce((sum, n) => sum + n, 0) / weightTotal);
+      const cumulative = Math.round(totalDays * weights.slice(0, i + 1).reduce((sum, value) => sum + value, 0) / totalWeight);
       const gap = Math.max(1, cumulative - previous);
       previous = cumulative;
       return gap;
@@ -63,9 +63,10 @@
       return;
     }
     const count = Math.ceil(words / size);
-    const learningDays = Math.max(1, Math.ceil((Math.max(1, dayDiff(start, target) + 1)) * 0.65));
+    const days = Math.max(1, dayDiff(start, target) + 1);
+    const learningDays = Math.max(1, Math.ceil(days * 0.65));
     const dailyRanges = Math.ceil(count / learningDays);
-    $("rangeHint").textContent = `約${count}範囲。期限までの約65%を新規学習に使う計算です。${dailyRanges > 1 ? `期限が近いため、新規学習は1日あたり最大約${dailyRanges}範囲の計画です。` : ""}最後の範囲は残り語数に合わせます。`;
+    $("rangeHint").textContent = `約${count}範囲。期限までの約65%（${learningDays}日）を新規学習に使います。${dailyRanges > 1 ? `新規学習は1日あたり約${dailyRanges}範囲を想定しています。` : ""}最後の範囲は残り語数に合わせます。`;
   }
 
   async function loadBooks() {
@@ -79,20 +80,20 @@
     renderForecast();
   }
   function activeRanges(book) {
-    return (book.study_ranges || []).filter(range => range.active).sort((a, b) => a.start_word - b.start_word);
+    return (book?.study_ranges || []).filter(range => range.active).sort((a, b) => a.start_word - b.start_word);
   }
-  function stateFor(range) { return (range.range_skill_states || [])[0] || null; }
-  function logsFor(range) {
-    return [...(range.study_logs || [])].sort((a, b) => String(logDate(a)).localeCompare(String(logDate(b))));
-  }
+  function stateFor(range) { return (range?.range_skill_states || [])[0] || null; }
   function logDate(log) {
     return log.learned_on || log.reviewed_on || log.study_date || log.review_date || log.created_at || log.date || "";
+  }
+  function logsFor(range) {
+    return [...(range.study_logs || [])].sort((a, b) => String(logDate(a)).localeCompare(String(logDate(b))));
   }
   function learned(range) {
     const state = stateFor(range);
     return logsFor(range).length > 0 || !!state?.due_date || !!state?.mastered || (state?.stage || 0) > 0;
   }
-  function wordsIn(range) { return range.end_word - range.start_word + 1; }
+  function wordsIn(range) { return Math.max(0, Number(range.end_word) - Number(range.start_word) + 1); }
   function isMastered(range) { return !!stateFor(range)?.mastered; }
   function rangeHistory(range) {
     const logs = logsFor(range);
@@ -104,80 +105,87 @@
     }).join("、");
   }
 
-  // 今日から期限日まで、新規学習と各復習段階を日別負担としてシミュレーション。
+  // 今日から期限日まで、範囲単位で新規学習日と各復習段階を日別に積算する。
   function forecast(book) {
     const start = today();
     const end = book.target_date;
     const horizon = Math.max(0, dayDiff(start, end));
-    const intervals = Array.isArray(stateFor(activeRanges(book)[0])?.interval_days)
-      ? stateFor(activeRanges(book)[0]).interval_days
-      : autoIntervals(book.start_date, end);
+    const ranges = activeRanges(book);
     const plan = new Map();
-    function day(date) {
+    const entryFor = date => {
       if (!plan.has(date)) plan.set(date, { newWords: 0, reviewWords: 0, newRanges: [], reviewRanges: [] });
       return plan.get(date);
-    }
-    function addReview(range, date) {
+    };
+    const addReview = (range, date) => {
       if (date < start || date > end) return;
-      const entry = day(date);
+      const entry = entryFor(date);
       entry.reviewWords += wordsIn(range);
       entry.reviewRanges.push(range);
-    }
-    // 学習済み範囲は現在の期限日・段階から次の復習を期限まで展開する。
-    for (const range of activeRanges(book)) {
+    };
+
+    // 登録済み範囲はDB上の次回期限・段階・間隔から目標日まで展開。
+    for (const range of ranges) {
       const state = stateFor(range);
-      if (!learned(range) || !state?.due_date) continue;
+      if (!learned(range) || !state?.due_date || !Array.isArray(state.interval_days) || !state.interval_days.length) continue;
       let due = state.due_date;
-      let stage = Math.max(0, state.stage || 0);
+      let stage = Math.max(0, Number(state.stage) || 0);
       let guard = 0;
       while (due <= end && guard++ < 500) {
         addReview(range, due);
-        const gaps = state.interval_days?.length ? state.interval_days : intervals;
-        const gap = Math.max(1, Number(gaps[Math.min(stage, gaps.length - 1)]) || 1);
+        const gap = Math.max(1, Number(state.interval_days[Math.min(stage, state.interval_days.length - 1)]) || 1);
         due = dateAdd(due, gap);
-        stage = Math.min(stage + 1, gaps.length - 1);
+        stage = Math.min(stage + 1, state.interval_days.length - 1);
       }
     }
-    // 新規範囲を語番号順に予定し、予定日当日とその後の復習を負担平準化。
-    let earliestOffset = 0;
-    for (const range of activeRanges(book).filter(item => !learned(item))) {
-      let bestOffset = earliestOffset;
+
+    const unlearned = ranges.filter(range => !learned(range));
+    const firstLearningDate = start > book.start_date ? start : book.start_date;
+    const remainingDays = end >= firstLearningDate ? dayDiff(firstLearningDate, end) + 1 : 0;
+    const learningDays = remainingDays ? Math.max(1, Math.min(remainingDays, Math.ceil(remainingDays * 0.65))) : 0;
+    const learningDates = Array.from({ length: learningDays }, (_, i) => dateAdd(firstLearningDate, i));
+    // 容量を先に決めるため、短い期限でも複数範囲/日を割り当てつつ、最終日に全量が集中しない。
+    const maxRangesPerDay = learningDates.length ? Math.ceil(unlearned.length / learningDates.length) : 0;
+    const newRangesByDate = new Map(learningDates.map(date => [date, 0]));
+    const bookIntervals = autoIntervals(book.start_date, end);
+
+    for (const range of unlearned) {
+      let bestDate = null;
       let bestScore = Infinity;
-      for (let offset = earliestOffset; offset <= horizon; offset++) {
-        const candidate = dateAdd(start, offset);
+      for (let offset = 0; offset < learningDates.length; offset++) {
+        const date = learningDates[offset];
+        if ((newRangesByDate.get(date) || 0) >= maxRangesPerDay) continue;
+        const existing = plan.get(date);
         const size = wordsIn(range);
-        const futureDates = [candidate, ...intervals.reduce((dates, gap) => {
-          const last = dates.length ? dates[dates.length - 1] : candidate;
-          dates.push(dateAdd(last, Math.max(1, Number(gap) || 1)));
-          return dates;
-        }, [])].filter(date => date <= end);
-        let score = offset * size * 0.12;
-        for (const [index, date] of futureDates.entries()) {
-          const entry = plan.get(date);
-          const load = (entry?.newWords || 0) + (entry?.reviewWords || 0) + size;
-          score += load * load * (index === 0 ? 1.2 : 1);
-        }
-        if (score < bestScore) { bestScore = score; bestOffset = offset; }
+        const newLoad = (existing?.newWords || 0) + size;
+        const reviewLoad = existing?.reviewWords || 0;
+        // 新規負担を均等化し、復習負担は二次的に考慮。日付順は同点時のみ優先。
+        const score = newLoad * newLoad + 0.35 * Math.pow(reviewLoad + size, 2) + offset * 0.001;
+        if (score < bestScore) { bestScore = score; bestDate = date; }
       }
-      const learnDate = dateAdd(start, bestOffset);
-      const entry = day(learnDate);
+      if (!bestDate) {
+        range._plannedDate = null;
+        continue;
+      }
+      const entry = entryFor(bestDate);
       entry.newWords += wordsIn(range);
       entry.newRanges.push(range);
-      let reviewDate = learnDate;
-      for (const gap of intervals) {
-        reviewDate = dateAdd(reviewDate, Math.max(1, Number(gap) || 1));
+      newRangesByDate.set(bestDate, (newRangesByDate.get(bestDate) || 0) + 1);
+      range._plannedDate = bestDate;
+
+      const state = stateFor(range);
+      const intervals = Array.isArray(state?.interval_days) && state.interval_days.length ? state.interval_days : bookIntervals;
+      let reviewDate = bestDate;
+      for (const gapValue of intervals) {
+        reviewDate = dateAdd(reviewDate, Math.max(1, Number(gapValue) || 1));
         addReview(range, reviewDate);
       }
-      range._plannedDate = learnDate;
-      earliestOffset = bestOffset;
     }
-    return plan;
+    return { plan, unplanned: unlearned.filter(range => !range._plannedDate), learningDays };
   }
 
   function renderToday() {
     const date = today();
-    const plannedNew = [];
-    const dueReviews = [];
+    const plannedNew = [], dueReviews = [];
     let overdueCount = 0, totalWords = 0, learnedWords = 0;
     for (const book of booksCache) {
       forecast(book);
@@ -215,26 +223,26 @@
     const host = $("forecast");
     if (!booksCache.length) { host.innerHTML = `<p class="muted">単語帳を登録すると日別計画を表示します。</p>`; return; }
     const combined = new Map();
-    let canFinish = true;
+    let unplannedCount = 0;
+    const deadlines = [];
     for (const book of booksCache) {
-      const plan = forecast(book);
-      for (const [date, entry] of plan) {
-        if (!combined.has(date)) combined.set(date, { newWords: 0, reviewWords: 0, books: new Set() });
+      const result = forecast(book);
+      unplannedCount += result.unplanned.length;
+      deadlines.push(book.target_date);
+      for (const [date, entry] of result.plan) {
+        if (!combined.has(date)) combined.set(date, { newWords: 0, reviewWords: 0 });
         const item = combined.get(date);
         item.newWords += entry.newWords;
         item.reviewWords += entry.reviewWords;
-        if (entry.newWords || entry.reviewWords) item.books.add(book.name);
       }
-      if (activeRanges(book).some(range => !learned(range) && (!range._plannedDate || range._plannedDate > book.target_date))) canFinish = false;
     }
-    const dates = [...combined.keys()].sort();
-    const future = dates.filter(date => date >= today());
-    const maxLoad = future.reduce((max, date) => Math.max(max, (combined.get(date).newWords || 0) + (combined.get(date).reviewWords || 0)), 0);
-    const daysLeft = booksCache.length ? Math.max(...booksCache.map(book => Math.max(0, dayDiff(today(), book.target_date)))) : 0;
+    const dates = [...combined.keys()].filter(date => date >= today()).sort();
+    const maxLoad = dates.reduce((max, date) => Math.max(max, combined.get(date).newWords + combined.get(date).reviewWords), 0);
+    const canFinish = unplannedCount === 0;
     $("forecastStatus").textContent = canFinish
-      ? `登録中の範囲は目標日までに配置できる計画です（残り最大${daysLeft}日・日別最大負担 ${maxLoad}語）。実際の達成は学習・復習の実施状況により変わります。`
-      : "一部の範囲を目標日までに計画できません。目標日または学習量を見直してください。";
-    host.innerHTML = future.length ? `<div class="table-scroll"><table><thead><tr><th>日付</th><th>新規</th><th>復習</th><th>合計</th></tr></thead><tbody>${future.map(date => {
+      ? `新規学習範囲 ${""}は登録された期限内に配置できる計画です。日別最大負担は${maxLoad}語です。実際の達成は予定どおりの学習・復習実施に左右されます。`
+      : `${unplannedCount}範囲を目標日までに配置できません。目標日または学習量を見直してください。`;
+    host.innerHTML = dates.length ? `<div class="table-scroll"><table><thead><tr><th>日付</th><th>新規</th><th>復習</th><th>合計</th></tr></thead><tbody>${dates.map(date => {
       const item = combined.get(date);
       return `<tr><th>${escapeHTML(date)}</th><td>${item.newWords}語</td><td>${item.reviewWords}語</td><td>${item.newWords + item.reviewWords}語</td></tr>`;
     }).join("")}</tbody></table></div>` : `<p class="muted">期限までに予定された学習・復習はありません。</p>`;
@@ -287,16 +295,14 @@
   }
   async function recordLearn(rangeId) {
     const { error } = await db.rpc("record_initial_learning", { p_range_id: rangeId, p_learned_on: today() });
-    if (error) throw error;
-    await loadBooks();
+    if (error) throw error; await loadBooks();
   }
   async function recordReview(rangeId, result) {
     const { error } = await db.rpc("record_range_review", { p_range_id: rangeId, p_result: result, p_review_date: today() });
-    if (error) throw error;
-    await loadBooks();
+    if (error) throw error; await loadBooks();
   }
   async function splitRange(bookId) {
-    const book = booksCache.find(item => item.id === bookId), ranges = activeRanges(book);
+    const ranges = activeRanges(booksCache.find(item => item.id === bookId));
     const pick = Number(prompt(`分割する範囲の番号を入力してください。\n${ranges.map((range, i) => `${i + 1}: ${range.start_word}–${range.end_word}`).join("\n")}`));
     const range = ranges[pick - 1]; if (!range) return;
     const point = Number(prompt(`${range.start_word}〜${range.end_word - 1} のどこで分割しますか？（その語番号が左側の末尾になります）`));
