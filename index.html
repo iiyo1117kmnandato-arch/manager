@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css?v=8">
   <style>
-    .today-book-summary { margin: 0 0 14px; padding: 12px; border: 1px solid #e5e8f0; border-radius: 10px; }
+    .today-book-summary { margin: 0 0 14px; padding: 10px; border: 1px solid #e5e8f0; border-radius: 8px; }
     .today-book-summary h3 { margin: 0 0 8px; font-size: 1rem; }
     .today-book-summary .summary-grid { margin: 0; }
     .book-forecast { margin-top: 18px; }
@@ -24,7 +24,7 @@
     <section id="authPanel" class="panel"><h2>ログイン</h2><p>メールアドレスにログインリンクを送信します。</p><form id="loginForm" class="inline-form"><input id="email" type="email" autocomplete="email" placeholder="メールアドレス" required><button type="submit">リンクを送信</button></form><p id="authMessage" class="message" aria-live="polite"></p></section>
     <div id="appPanel" class="hidden">
       <section class="panel"><h2>今日の学習（単語帳ごと）</h2><div id="todaySummary" class="summary-grid"></div><div id="todayNew" class="range-list"></div><div id="todayReviews" class="range-list"></div></section>
-      <section class="panel"><h2>目標日までの日別計画（単語帳ごと）</h2><p class="hint">別の単語帳の語数は合算せず、それぞれ独立した表に表示します。</p><div id="forecast"></div><p class="muted">復習間隔は学習結果によって調整します。計画は今後の復習で「定着」を選んだ場合の見込みです。</p></section>
+      <section class="panel"><h2>目標日までの日別計画（単語帳ごと）</h2></section>
       <section class="panel"><h2>単語帳を登録</h2><form id="bookForm" class="form-grid"><label>単語帳名<input id="bookName" required maxlength="100" placeholder="例：英単語帳"></label><label>開始日<input id="startDate" type="date" required></label><label>目標完了日<input id="targetDate" type="date" required></label><label>総語数<input id="totalWords" type="number" min="1" required placeholder="例：2000"></label><label>自動計算した1範囲の語数<input id="rangeSize" type="number" readonly></label><p id="rangeHint" class="hint full-width"></p><button type="submit" class="full-width">単語帳を登録</button></form></section>
       <section class="panel"><h2>単語帳・範囲ごとの進捗</h2><div id="books"></div></section>
       <p id="appMessage" class="message" aria-live="polite"></p>
