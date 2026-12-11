@@ -23,7 +23,7 @@
    display: flex;
    justify-content: space-between;
    align-items: center;
-   padding: 10px max(16px, env(safe-area-inset-left));
+   padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
    background: #fff;
    border-bottom: 1px solid #e7e9f0;
  }
@@ -140,7 +140,7 @@
 
  .stat strong {
    display: block;
-   font-size: 1.1rem;
+   font-size: 1.2rem;
  }
 
  .range-list {
@@ -244,6 +244,12 @@
    font-size: .92rem;
  }
 
+ td small {
+   display: block;
+   color: #667086;
+   font-size: .8rem;
+ }
+
  th,
  td {
    padding: 10px 12px;
@@ -314,6 +320,11 @@
 
    .table-scroll {
      max-height: 48vh;
+   }
+
+   th,
+   td {
+     padding: 9px 8px;
    }
  }
 
