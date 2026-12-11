@@ -38,7 +38,7 @@
   function updateRangeEstimate() {
     const total = Number($("totalWords").value), start = $("startDate").value, target = $("targetDate").value;
     const size = autoRangeSize(total, start, target); $("rangeSize").value = size;
-    if (!size) { $("rangeHint").textContent = "総語数と日付を入力すると自動計算します。"; return; }
+    if (!size) { $("rangeHint").textContent = "総語数と日付を入力すると自動計算"; return; }
     const count = Math.ceil(total / size), studyDays = Math.max(1, Math.ceil(Math.max(1, dayDiff(start, target) + 1) * 0.65));
     $("rangeHint").textContent = `約${count}範囲。期限までの約65%（${studyDays}日）を新規学習日に使います。1日平均約${Math.ceil(count / studyDays)}範囲です。`;
   }
@@ -131,12 +131,12 @@
       }, 0);
       const status = unplanned.length
         ? `${unplanned.length}範囲を目標日までに新規学習として配置できません。`
-        : `この単語帳の日別最大負担：${maxLoad}語（新規＋復習）。他の単語帳の語数とは合算していません。`;
+        : `この単語帳の日別最大負担：${maxLoad}語（新規＋復習）`;
       const rows = dates.map(date => {
         const row = plan.get(date) || { newWords: 0, reviewWords: 0 };
         return `<tr><th>${escapeHTML(date)}</th><td>${row.newWords}語</td><td>${row.reviewWords}語</td><td>${row.newWords + row.reviewWords}語</td></tr>`;
       }).join("");
-      return `<section class="book-forecast"><h3>${escapeHTML(book.name)}</h3><p class="hint">${status}</p><div class="table-scroll"><table><thead><tr><th>日付</th><th>新規</th><th>復習</th><th>この単語帳の合計</th></tr></thead><tbody>${rows || `<tr><td colspan="4">表示期間なし</td></tr>`}</tbody></table></div></section>`;
+      return `<section class="book-forecast"><h3>${escapeHTML(book.name)}</h3><p class="hint">${status}</p><div class="table-scroll"><table><thead><tr><th>日付</th><th>新規</th><th>復習</th><th>合計</th></tr></thead><tbody>${rows || `<tr><td colspan="4">表示期間なし</td></tr>`}</tbody></table></div></section>`;
     }).join("");
   }
 
