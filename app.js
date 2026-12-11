@@ -65,7 +65,13 @@
   function forecast(book) {
     const start = today(), end = book.target_date, ranges = activeRanges(book), plan = new Map();
     const rowFor = date => { if (!plan.has(date)) plan.set(date, { newWords: 0, reviewWords: 0, newRanges: [], reviewRanges: [] }); return plan.get(date); };
-    const addReview = (range, date) => { if (date < start || date > end) return; const row = rowFor(date); row.reviewWords += wordsIn(range); row.reviewRanges.push(range); };
+    const addReview = (range, date) => {
+      const scheduledDate = date < start ? start : date;
+      if (scheduledDate > end) return;
+      const row = rowFor(scheduledDate);
+      row.reviewWords += wordsIn(range);
+      row.reviewRanges.push(range);
+    };
 
     for (const range of ranges) {
       const state = stateFor(range);
@@ -113,7 +119,7 @@
     const reviewWords = reviewList.reduce((sum, item) => sum + wordsIn(item.range), 0);
     const progress = total ? Math.round(done * 100 / total) : 0;
     $("todaySummary").innerHTML = `<div class="stat"><span>新規学習</span><strong>${newWords}語</strong></div><div class="stat"><span>復習</span><strong>${reviewWords}語</strong></div><div class="stat"><span>期限超過</span><strong>${overdue}範囲</strong></div><div class="stat"><span>全体進捗</span><strong>${progress}%</strong></div>`;
-    $("todayNew").innerHTML = `<h3>今日の新規学習範囲</h3>` + (newList.length ? newList.map(({ book, range }) => `<div class="range-card"><div class="range-row"><span>${escapeHTML(book.name)}：${range.start_word}–${range.end_word}（${wordsIn(range)}語）</span><div class="range-actions recall-actions"><button data-action="learn" data-result="solid" data-id="${range.id}">すぐ思い出せた</button><button class="secondary" data-action="learn" data-result="hesitated" data-id="${range.id}">少し迷った</button><button class="secondary" data-action="learn" data-result="forgot" data-id="${range.id}">思い出せない</button></div></div></div>`).join("") : `<p class="muted">今日の新規学習範囲はありません。</p>`);
+    $("todayNew").innerHTML = `<h3>今日の新規学習範囲</h3>` + (newList.length ? newList.map(({ book, range }) => `<div class="range-card"><div class="range-row"><span>${escapeHTML(book.name)}：${range.start_word}–${range.end_word}（${wordsIn(range)}語）</span><div class="range-actions"><button data-action="learn" data-id="${range.id}">学習済みにする</button></div></div></div>`).join("") : `<p class="muted">今日の新規学習範囲はありません。</p>`);
     $("todayReviews").innerHTML = `<h3>今日の復習範囲</h3>` + (reviewList.length ? reviewList.map(({ book, range, state }) => `<div class="range-card"><div class="range-row"><span>${escapeHTML(book.name)}：${range.start_word}–${range.end_word}<small class="${state.due_date < date ? "overdue" : "muted"}">${state.due_date < date ? `期限超過：${state.due_date}` : `期限：${state.due_date}`}</small></span><div class="range-actions"><button data-action="review" data-result="solid" data-id="${range.id}">定着</button><button class="secondary" data-action="review" data-result="hesitated" data-id="${range.id}">迷った</button><button class="secondary" data-action="review" data-result="forgot" data-id="${range.id}">忘れた</button></div></div></div>`).join("") : `<p class="muted">今日の復習範囲はありません。</p>`);
   }
 
@@ -129,12 +135,20 @@
         const row = plan.get(date) || { newWords: 0, reviewWords: 0 };
         return Math.max(max, row.newWords + row.reviewWords);
       }, 0);
+      const remainingRanges = ranges.filter(range => !learned(range)).length;
+      const remainingWords = ranges.filter(range => !learned(range)).reduce((sum, range) => sum + wordsIn(range), 0);
+      const planStart = today() > book.start_date ? today() : book.start_date;
+      const planDays = book.target_date >= planStart ? dayDiff(planStart, book.target_date) + 1 : 0;
+      const learningDays = planDays ? Math.max(1, Math.min(planDays, Math.ceil(planDays * 0.65))) : 0;
+      const dailyNewRanges = learningDays ? Math.ceil(remainingRanges / learningDays) : remainingRanges;
       const status = unplanned.length
-        ? `${unplanned.length}範囲を目標日までに新規学習として配置できません。`
-        : `この単語帳の日別最大負担：${maxLoad}語（新規＋復習）`;
+        ? `${unplanned.length}範囲（${remainingWords}語）を目標日までに配置できません。`
+        : remainingRanges
+          ? `計画上は期限までに完了可能：残り${remainingRanges}範囲（${remainingWords}語）、新規学習日は約${learningDays}日、最大${dailyNewRanges}範囲/日。最大負担 ${maxLoad}語/日。`
+          : `新規学習は完了しています。復習予定を目標日まで表示しています（最大負担 ${maxLoad}語/日）。`;
       const rows = dates.map(date => {
         const row = plan.get(date) || { newWords: 0, reviewWords: 0 };
-        return `<tr><th>${escapeHTML(date)}</th><td>${row.newWords}語</td><td>${row.reviewWords}語</td><td>${row.newWords + row.reviewWords}語</td></tr>`;
+        return `<tr><th>${escapeHTML(date)}</th><td>${row.newWords}語${row.newRanges?.length ? `<small>${row.newRanges.length}範囲</small>` : ""}</td><td>${row.reviewWords}語${row.reviewRanges?.length ? `<small>${row.reviewRanges.length}範囲</small>` : ""}</td><td>${row.newWords + row.reviewWords}語</td></tr>`;
       }).join("");
       return `<section class="book-forecast"><h3>${escapeHTML(book.name)}</h3><p class="hint">${status}</p><div class="table-scroll"><table><thead><tr><th>日付</th><th>新規</th><th>復習</th><th>合計</th></tr></thead><tbody>${rows || `<tr><td colspan="4">表示期間なし</td></tr>`}</tbody></table></div></section>`;
     }).join("");
@@ -176,17 +190,13 @@
     if (stateError) return message(stateError.message);
     $("bookForm").reset(); updateRangeEstimate(); await loadBooks(); message("単語帳を登録しました。");
   }
-  async function recordLearn(rangeId, result) {
+  async function recordLearn(rangeId) {
     const book = booksCache.find(b => activeRanges(b).some(r => r.id === rangeId));
     const { error: learnError } = await db.rpc("record_initial_learning", { p_range_id: rangeId, p_learned_on: today() });
     if (learnError) throw learnError;
-    const { error: logError } = await db.rpc("record_range_review", { p_range_id: rangeId, p_result: result, p_review_date: today() });
-    if (logError) throw logError;
     if (book) {
       const intervals = autoIntervals(today(), book.target_date);
-      const stage = result === "solid" && intervals.length > 1 ? 1 : 0;
-      const gap = result === "solid" ? (intervals[stage] || 1) : 1;
-      const { error } = await db.from("range_skill_states").update({ stage, due_date: dateAdd(today(), gap), mastered: false, interval_days: intervals }).eq("range_id", rangeId);
+      const { error } = await db.from("range_skill_states").update({ stage: 0, due_date: dateAdd(today(), 1), mastered: false, interval_days: intervals }).eq("range_id", rangeId);
       if (error) throw error;
     }
     await loadBooks();
@@ -237,7 +247,7 @@
     const button = event.target.closest("[data-action]"); if (!button) return;
     button.disabled = true;
     try {
-      if (button.dataset.action === "learn") await recordLearn(button.dataset.id, button.dataset.result);
+      if (button.dataset.action === "learn") await recordLearn(button.dataset.id);
       if (button.dataset.action === "review") await recordReview(button.dataset.id, button.dataset.result);
       if (button.dataset.action === "split") await splitRange(button.dataset.book);
       if (button.dataset.action === "merge") await mergeRanges(button.dataset.book);
