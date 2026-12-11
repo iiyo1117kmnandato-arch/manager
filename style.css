@@ -5,6 +5,7 @@
   background: #f7f8fc;
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
+  line-break: strict;
 }
 * { box-sizing: border-box; }
 body { margin: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
@@ -14,7 +15,7 @@ body { margin: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   padding: 12px max(16px, env(safe-area-inset-left));
   background: #fff; border-bottom: 1px solid #e7e9f0;
 }
-h1 { margin: 0; font-size: 1.15rem; }
+h1 { margin: 0; font-size: clamp(1rem, 3.8vw, 1.15rem); white-space: nowrap; }
 main { width: min(960px, 100%); margin: auto; padding: 16px; }
 .panel { background: #fff; border: 1px solid #e6e8ef; border-radius: 14px; padding: 18px; margin: 0 0 16px; box-shadow: 0 2px 8px #2025340a; }
 h2 { font-size: 1.1rem; margin: 0 0 14px; }
@@ -31,11 +32,13 @@ label { display: grid; gap: 6px; font-size: .92rem; }
 .hint, .muted { color: #667086; font-size: .9rem; }
 .message { min-height: 1.2em; color: #315bea; }
 .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
-.stat { padding: 12px; background: #f3f5fb; border-radius: 10px; }
+.stat { min-width: 0; padding: 12px; background: #f3f5fb; border-radius: 10px; }
 .stat strong { display: block; font-size: 1.2rem; }
 .range-list { display: grid; gap: 8px; margin: 10px 0; }
 .range-card, .book-card { padding: 12px; border: 1px solid #e5e8f0; border-radius: 10px; }
 .range-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.range-row > span { min-width: 0; line-height: 1.5; }
+.range-row small { display: block; white-space: nowrap; }
 .range-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .range-actions button { min-width: 75px; padding: 9px; }
 .book-card { margin-bottom: 12px; }
@@ -54,15 +57,19 @@ th:first-child { text-align: left; }
 thead { position: sticky; top: 0; background: #f3f5fb; z-index: 1; }
 .hidden { display: none !important; }
 @media (max-width: 600px) {
-  main { padding: 12px; }
-  .panel { padding: 14px; }
+  main { padding: 10px; }
+  .panel { padding: 12px; }
+  h2 { font-size: clamp(1rem, 4.5vw, 1.1rem); line-height: 1.45; text-wrap: pretty; }
   .form-grid { grid-template-columns: 1fr; }
   .full-width { grid-column: auto; }
-  .summary-grid { grid-template-columns: repeat(2, 1fr); }
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { padding: 10px; }
+  .stat span { display: block; font-size: .88rem; line-height: 1.4; }
+  .stat strong { font-size: clamp(1.05rem, 5vw, 1.2rem); }
   .inline-form { flex-direction: column; }
   .range-row, .book-head { align-items: stretch; flex-direction: column; }
-  .range-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .range-actions button { min-width: 0; padding: 9px 5px; }
+  .range-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .range-actions button { min-width: 0; padding: 9px 5px; font-size: .9rem; line-height: 1.4; }
   .book-tools button { flex: 1 1 140px; }
   .table-scroll { max-height: 48vh; }
 }
