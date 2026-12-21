@@ -51,9 +51,13 @@
     renderBooks(); renderToday(); renderForecast();
   }
   function activeRanges(book) { return (book?.study_ranges || []).filter(r => r.active).sort((a, b) => a.start_word - b.start_word); }
-  function stateFor(range) { return (range?.range_skill_states || [])[0] || null; }
+  function relationRows(value) {
+    if (Array.isArray(value)) return value;
+    return value && typeof value === "object" ? [value] : [];
+  }
+  function stateFor(range) { return relationRows(range?.range_skill_states)[0] || null; }
   function logDate(log) { return log.learned_on || log.reviewed_on || log.study_date || log.review_date || log.created_at || log.date || ""; }
-  function logsFor(range) { return [...(range.study_logs || [])].sort((a, b) => String(logDate(a)).localeCompare(String(logDate(b)))); }
+  function logsFor(range) { return [...relationRows(range?.study_logs)].sort((a, b) => String(logDate(a)).localeCompare(String(logDate(b)))); }
   function learned(range) { const s = stateFor(range); return logsFor(range).length > 0 || !!s?.due_date || !!s?.mastered || Number(s?.stage || 0) > 0; }
   function wordsIn(range) { return Math.max(0, Number(range.end_word) - Number(range.start_word) + 1); }
   function isMastered(range) { return !!stateFor(range)?.mastered; }
