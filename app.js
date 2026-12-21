@@ -7,6 +7,7 @@
   const today = () => localISO(new Date());
   let currentUser = null;
   let booksCache = [];
+  let awaitingEmailCode = false;
 
   function localISO(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
   function dateAdd(iso, days) { const [y, m, d] = iso.split("-").map(Number); const date = new Date(y, m - 1, d); date.setDate(date.getDate() + days); return localISO(date); }
@@ -226,9 +227,43 @@
   }
 
   $("loginForm").addEventListener("submit", async event => {
-    event.preventDefault(); message("ログインリンクを送信しています…", true);
-    const { error } = await db.auth.signInWithOtp({ email: $("email").value.trim(), options: { emailRedirectTo: cfg.APP_URL } });
-    message(error ? error.message : "ログインリンクをメールで確認してください。", true);
+    event.preventDefault();
+    const email = $("email").value.trim();
+    if (!awaitingEmailCode) {
+      message("確認コードを送信しています…", true);
+      const { error } = await db.auth.signInWithOtp({ email });
+      if (error) return message(error.message, true);
+      awaitingEmailCode = true;
+      $("email").readOnly = true;
+      $("authCode").required = true;
+      $("authCode").classList.remove("hidden");
+      $("changeEmail").classList.remove("hidden");
+      $("resendCode").classList.remove("hidden");
+      $("loginSubmit").textContent = "コードを確認";
+      $("authCode").focus();
+      return message("メールに届いた確認コードを入力してください。", true);
+    }
+    message("確認コードを検証しています…", true);
+    const { error } = await db.auth.verifyOtp({ email, token: $("authCode").value.trim(), type: "email" });
+    if (error) return message(error.message, true);
+    message("ログインしました。", true);
+  });
+  $("resendCode").addEventListener("click", async () => {
+    message("確認コードを再送信しています…", true);
+    const { error } = await db.auth.signInWithOtp({ email: $("email").value.trim() });
+    message(error ? error.message : "確認コードを再送信しました。", true);
+  });
+  $("changeEmail").addEventListener("click", () => {
+    awaitingEmailCode = false;
+    $("email").readOnly = false;
+    $("authCode").required = false;
+    $("authCode").value = "";
+    $("authCode").classList.add("hidden");
+    $("changeEmail").classList.add("hidden");
+    $("resendCode").classList.add("hidden");
+    $("loginSubmit").textContent = "確認コードを送信";
+    message("", true);
+    $("email").focus();
   });
   $("bookForm").addEventListener("submit", createBook);
   ["totalWords", "startDate", "targetDate"].forEach(id => $(id).addEventListener("input", updateRangeEstimate));
