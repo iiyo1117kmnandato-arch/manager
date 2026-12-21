@@ -22,28 +22,39 @@
   <header class="topbar"><h1>単語帳の進捗管理</h1><button id="signOut" class="secondary hidden">ログアウト</button></header>
   <main>
     <section id="authPanel" class="panel">
-      <h2>ログイン</h2>
-      <p>メールアドレスに届いた確認コードを入力してログインします。</p>
+      <h2 id="authTitle">ログイン</h2>
+      <p>メールアドレスとパスワードでログインします。メール送信は行いません。</p>
       <form id="loginForm" class="inline-form">
         <input id="email" type="email" autocomplete="email" placeholder="メールアドレス" required>
-        <input id="authCode" class="hidden" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6桁の確認コード" aria-label="6桁の確認コード">
-        <button id="loginSubmit" type="submit">確認コードを送信</button>
-        <button id="resendCode" class="secondary hidden" type="button">コードを再送信</button>
-        <button id="changeEmail" class="secondary hidden" type="button">メールアドレスを変更</button>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="パスワード（8文字以上）" required>
+        <button id="loginSubmit" type="submit">ログイン</button>
+        <button id="authModeToggle" class="secondary" type="button">新規アカウントを作成</button>
       </form>
-      <p class="hint">Supabase の Authentication → Email Templates → Magic Link で、メール本文に <code>{{ .Token }}</code> を表示する設定が必要です。</p>
+      <p class="hint">新規登録にはSupabaseでEmail確認をOFFにする設定が必要です。メール確認をしないため、個人利用向けです。パスワードを忘れた場合のメール再設定にはSMTPが必要になります。</p>
       <p id="authMessage" class="message" aria-live="polite"></p>
     </section>
     <div id="appPanel" class="hidden">
       <section class="panel"><h2>今日の学習（単語帳ごと）</h2><div id="todaySummary" class="summary-grid"></div><div id="todayNew" class="range-list"></div><div id="todayReviews" class="range-list"></div></section>
       <section class="panel"><h2>単語帳を登録</h2><form id="bookForm" class="form-grid"><label>単語帳名<input id="bookName" required maxlength="100" placeholder="例：英単語帳"></label><label>開始日<input id="startDate" type="date" required></label><label>目標完了日<input id="targetDate" type="date" required></label><label>総語数<input id="totalWords" type="number" min="1" required placeholder="例：2000"></label><label>自動計算した1範囲の語数<input id="rangeSize" type="number" readonly></label><p id="rangeHint" class="hint full-width"></p><button type="submit" class="full-width">単語帳を登録</button></form></section>
       <section class="panel"><h2>単語帳・範囲ごとの進捗</h2><div id="books"></div></section>
+      <section class="panel">
+        <details>
+          <summary>ログインパスワードを設定・変更</summary>
+          <p class="hint">現在ログイン中のアカウントにパスワードを設定します。以前のOTPアカウントを使っている場合は、ログアウトする前に設定してください。</p>
+          <form id="passwordForm" class="form-grid">
+            <label>新しいパスワード<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <label>新しいパスワード（確認）<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit" class="full-width">パスワードを保存</button>
+          </form>
+          <p id="passwordMessage" class="message" aria-live="polite"></p>
+        </details>
+      </section>
       <p id="appMessage" class="message" aria-live="polite"></p>
     </div>
   </main>
   <script src="./config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./app.js?v=9"></script>
+  <script src="./app.js?v=10"></script>
   <script src="./today-summary.js?v=1"></script>
 </body>
 </html>

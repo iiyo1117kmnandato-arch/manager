@@ -7,7 +7,7 @@
   const today = () => localISO(new Date());
   let currentUser = null;
   let booksCache = [];
-  let awaitingEmailCode = false;
+  let creatingAccount = false;
 
   function localISO(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
   function dateAdd(iso, days) { const [y, m, d] = iso.split("-").map(Number); const date = new Date(y, m - 1, d); date.setDate(date.getDate() + days); return localISO(date); }
@@ -243,41 +243,42 @@
   $("loginForm").addEventListener("submit", async event => {
     event.preventDefault();
     const email = $("email").value.trim();
-    if (!awaitingEmailCode) {
-      message("確認コードを送信しています…", true);
-      const { error } = await db.auth.signInWithOtp({ email });
+    const password = $("password").value;
+    message(creatingAccount ? "アカウントを作成しています…" : "ログインしています…", true);
+    if (creatingAccount) {
+      const { data, error } = await db.auth.signUp({ email, password });
       if (error) return message(error.message, true);
-      awaitingEmailCode = true;
-      $("email").readOnly = true;
-      $("authCode").required = true;
-      $("authCode").classList.remove("hidden");
-      $("changeEmail").classList.remove("hidden");
-      $("resendCode").classList.remove("hidden");
-      $("loginSubmit").textContent = "コードを確認";
-      $("authCode").focus();
-      return message("メールに届いた確認コードを入力してください。", true);
+      if (!data.session) {
+        return message("登録できましたが、SupabaseでEmail確認が有効です。Authentication設定でEmail確認をOFFにしてからログインしてください。", true);
+      }
+      return message("アカウントを作成しました。", true);
     }
-    message("確認コードを検証しています…", true);
-    const { error } = await db.auth.verifyOtp({ email, token: $("authCode").value.trim(), type: "email" });
+    const { error } = await db.auth.signInWithPassword({ email, password });
     if (error) return message(error.message, true);
     message("ログインしました。", true);
   });
-  $("resendCode").addEventListener("click", async () => {
-    message("確認コードを再送信しています…", true);
-    const { error } = await db.auth.signInWithOtp({ email: $("email").value.trim() });
-    message(error ? error.message : "確認コードを再送信しました。", true);
-  });
-  $("changeEmail").addEventListener("click", () => {
-    awaitingEmailCode = false;
-    $("email").readOnly = false;
-    $("authCode").required = false;
-    $("authCode").value = "";
-    $("authCode").classList.add("hidden");
-    $("changeEmail").classList.add("hidden");
-    $("resendCode").classList.add("hidden");
-    $("loginSubmit").textContent = "確認コードを送信";
+  $("authModeToggle").addEventListener("click", () => {
+    creatingAccount = !creatingAccount;
+    $("authTitle").textContent = creatingAccount ? "新規アカウント作成" : "ログイン";
+    $("loginSubmit").textContent = creatingAccount ? "アカウントを作成" : "ログイン";
+    $("authModeToggle").textContent = creatingAccount ? "ログインに戻る" : "新規アカウントを作成";
+    $("password").autocomplete = creatingAccount ? "new-password" : "current-password";
     message("", true);
-    $("email").focus();
+  });
+  $("passwordForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const password = $("newPassword").value;
+    if (password !== $("confirmPassword").value) {
+      $("passwordMessage").textContent = "確認用パスワードが一致しません。";
+      return;
+    }
+    const { error } = await db.auth.updateUser({ password });
+    if (error) {
+      $("passwordMessage").textContent = error.message;
+      return;
+    }
+    $("passwordForm").reset();
+    $("passwordMessage").textContent = "パスワードを保存しました。";
   });
   $("bookForm").addEventListener("submit", createBook);
   ["totalWords", "startDate", "targetDate"].forEach(id => $(id).addEventListener("input", updateRangeEstimate));
