@@ -133,6 +133,7 @@
     const host = $("forecast");
     if (!booksCache.length) { host.innerHTML = `<p class="muted">単語帳を登録すると単語帳ごとの日別計画を表示します。</p>`; return; }
     host.innerHTML = booksCache.map(book => {
+      const ranges = activeRanges(book);
       const { plan, unplanned } = forecast(book);
       const dates = [];
       for (let date = today(); date <= book.target_date; date = dateAdd(date, 1)) dates.push(date);

@@ -1,5 +1,5 @@
-const CACHE_NAME = "vocab-manager-v13";
-const SHELL = ["./", "./index.html", "./style.css?v=9", "./app.js?v=10", "./today-summary.js?v=1", "./config.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CACHE_NAME = "vocab-manager-v14";
+const SHELL = ["./", "./index.html", "./style.css?v=9", "./app.js?v=11", "./today-summary.js?v=1", "./config.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL)));
   self.skipWaiting();
