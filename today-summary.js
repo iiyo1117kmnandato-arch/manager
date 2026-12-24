@@ -9,7 +9,7 @@
   function parseRange(text) {
     const match = text.trim().match(/^(.*)：\s*(\d+)\s*[–-]\s*(\d+)/);
     if (!match) return null;
-    return { bookName: match[1].trim(), words: Number(match[3]) - Number(match[2]) + 1 };
+    return { bookName: match[1].trim(), words: Math.max(0, Number(match[3]) - Number(match[2]) + 1) };
   }
 
   function renderPerBookSummary() {
